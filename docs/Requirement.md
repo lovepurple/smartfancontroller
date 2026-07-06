@@ -1,24 +1,24 @@
-# Requirements
+# 需求
 
-V1 targets a small but complete ESP-01 smart fan controller.
+V1 目标是实现一个小型但完整的 ESP-01 智能风扇控制器。
 
-## Must Have
+## 必须实现
 
-- Read temperature from a DS18B20 sensor.
-- Control a PWM fan from the current temperature and configured thresholds.
-- Expose local REST APIs for status, configuration, and manual fan control.
-- Publish basic state through MQTT for learning and integration.
-- Accept simple MQTT commands for fan mode or target speed.
-- Persist configuration as JSON in LittleFS.
+- 从 DS18B20 传感器读取温度。
+- 根据当前温度和配置阈值控制 PWM 风扇。
+- 提供本地 REST API，用于读取状态、修改配置和手动控制风扇。
+- 通过 MQTT 发布基础状态，便于学习和集成。
+- 接收简单 MQTT 命令，用于设置风扇模式或目标占空比。
+- 将配置以 JSON 形式持久化到 LittleFS。
 
-## Should Have
+## 应当实现
 
-- Basic OTA update support after the core fan control path is stable.
-- Serial logs for startup, Wi-Fi, sensor, REST, and MQTT events.
+- 核心风扇控制链路稳定后，增加基础 OTA 更新支持。
+- 为启动、Wi-Fi、传感器、REST 和 MQTT 事件提供串口日志。
 
-## Out of Scope for V1
+## V1 暂不包含
 
-- RPM feedback.
-- Multi-sensor support.
-- Complex automation rules.
-- Full simulation framework.
+- RPM 转速反馈。
+- 多传感器支持。
+- 复杂自动化规则。
+- 完整仿真框架。

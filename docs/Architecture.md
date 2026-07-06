@@ -1,25 +1,25 @@
-# Architecture
+# 架构
 
-Keep V1 lightweight. The firmware is split by responsibility, not by a large framework.
+V1 保持轻量。固件按职责拆分，而不是引入大型框架。
 
-## Core
+## 核心
 
-Core code owns fan decisions: automatic/manual mode, temperature thresholds, and PWM duty calculation. It should not know about Wi-Fi, REST, MQTT, or LittleFS.
+核心代码负责风扇决策，包括自动/手动模式、温度阈值和 PWM 占空比计算。核心层不应了解 Wi-Fi、REST、MQTT 或 LittleFS。
 
-## Drivers
+## 驱动
 
-Drivers wrap hardware and storage details:
+驱动层封装硬件和存储细节：
 
-- DS18B20 temperature reading.
-- PWM output.
-- LittleFS JSON configuration.
+- DS18B20 温度读取。
+- PWM 输出。
+- LittleFS JSON 配置。
 
-## Interfaces
+## 接口
 
-Interfaces expose the controller to the outside world:
+接口层将控制器能力暴露给外部：
 
-- REST handles local status and configuration.
-- MQTT publishes state and receives simple commands.
-- Serial logging helps debugging.
+- REST 处理本地状态和配置。
+- MQTT 发布状态并接收简单命令。
+- 串口日志辅助调试。
 
-MQTT should call the same Core operations as REST. Do not create separate MQTT-only behavior unless there is a clear need.
+MQTT 应调用与 REST 相同的核心操作。除非有明确需求，不要创建只服务于 MQTT 的独立行为。
