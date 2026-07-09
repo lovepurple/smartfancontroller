@@ -7,6 +7,7 @@ V1 中 REST 和 MQTT 都保持精简。REST 是主要的本地控制 API；MQTT 
 - `GET /api/` 显示 Web 控制台和所有支持的 API。
 - `GET /api/wifi` 显示手机配网页面，可扫描 SSID 并保存 Wi-Fi。
 - `GET /api/control` 显示风扇控制参数页面。
+- `GET /api/update` 显示 OTA 固件上传页面。
 - `GET /api/reset` 显示数据重置页面。
 - `GET /api/v1/status` 返回温度、风扇占空比、模式、Wi-Fi 和 MQTT 状态。
 - `GET /api/v1/config` 返回已保存的阈值和 MQTT 设置。
@@ -15,6 +16,7 @@ V1 中 REST 和 MQTT 都保持精简。REST 是主要的本地控制 API；MQTT 
 - `GET /api/v1/wifi/scan` 扫描附近 Wi-Fi。
 - `POST /api/v1/wifi` 通过表单保存 Wi-Fi 配置。
 - `POST /api/v1/control` 通过表单保存控制参数。
+- `POST /api/v1/update` 通过 `multipart/form-data` 上传 `firmware.bin` 并写入新固件。
 - `POST /api/v1/reset` 恢复默认配置，清除已保存的 Wi-Fi、MQTT 和控制参数。
 - `POST /api/v1/restart` 重启设备。
 

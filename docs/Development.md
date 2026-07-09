@@ -60,7 +60,36 @@ Invoke-WebRequest -Method Post -Uri "http://192.168.4.1/api/v1/restart"
 - `/api/`：API 列表和页面入口。
 - `/api/wifi`：手机配网。
 - `/api/control`：自动/手动模式和温控参数设置。
+- `/api/update`：上传 `firmware.bin` 执行局域网 OTA 更新。
 - `/api/reset`：恢复默认配置。
+
+## OTA 固件更新
+
+OTA 功能需要先通过 USB-TTL 烧录一次带 OTA 的固件。之后设备只要能连接到局域网，就可以通过浏览器上传新固件。
+
+构建固件：
+
+```powershell
+python -m platformio run
+```
+
+构建产物位置：
+
+```text
+firmware/.pio/build/esp01_1m/firmware.bin
+```
+
+浏览器打开：
+
+```text
+http://设备IP/api/update
+```
+
+选择 `firmware.bin` 上传。上传成功后设备会自动重启。不要上传 `.elf` 文件，也不要在 OTA 写入期间断电或刷新页面。
+
+ESP-01 1 MB Flash 空间有限，OTA 要求 flash 中能临时容纳新固件。如果固件过大导致 OTA 失败，需要继续使用 USB-TTL 烧录。
+
+当前构建使用 `eagle.flash.1m64.ld`，为 LittleFS 保留 64 KB，其余空间优先留给固件和 OTA 临时写入。切换 flash 布局后，首次 USB-TTL 烧录可能导致旧 LittleFS 配置不可读，设备会回到 AP 配网流程。
 
 ## 烧录 ESP-01
 

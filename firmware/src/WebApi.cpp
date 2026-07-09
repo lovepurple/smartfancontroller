@@ -3,6 +3,7 @@
 #include <ArduinoJson.h>
 #include <ESP.h>
 #include <ESP8266WiFi.h>
+#include <Updater.h>
 
 WebApi::WebApi(AppConfig &config, ConfigStore &store, FanController &controller)
     : _server(80), _config(config), _store(store), _controller(controller) {
@@ -18,6 +19,7 @@ void WebApi::begin(JsonProvider statusProvider, ConfigChangedCallback configChan
   _server.on("/api/wifi", HTTP_GET, [this]() { handleWifiPage(); });
   _server.on("/api/control", HTTP_GET, [this]() { handleControlPage(); });
   _server.on("/api/reset", HTTP_GET, [this]() { handleResetPage(); });
+  _server.on("/api/update", HTTP_GET, [this]() { handleUpdatePage(); });
   _server.on("/api/v1/status", HTTP_GET, [this]() { handleStatus(); });
   _server.on("/api/v1/config", HTTP_GET, [this]() { handleConfigGet(); });
   _server.on("/api/v1/config", HTTP_PUT, [this]() { handleConfigPut(); });
@@ -27,6 +29,7 @@ void WebApi::begin(JsonProvider statusProvider, ConfigChangedCallback configChan
   _server.on("/api/v1/control", HTTP_POST, [this]() { handleControlPost(); });
   _server.on("/api/v1/reset", HTTP_POST, [this]() { handleResetPost(); });
   _server.on("/api/v1/restart", HTTP_POST, [this]() { handleRestartPost(); });
+  _server.on("/api/v1/update", HTTP_POST, [this]() { handleUpdatePost(); }, [this]() { handleUpdateUpload(); });
   _server.onNotFound([this]() { sendError(404, "not found"); });
   _server.begin();
 }
@@ -82,7 +85,7 @@ String WebApi::htmlHeader(const String &title) const {
   html += F("</h1><div class=\"muted\">SmartFanController ");
   html += escapeHtml(_config.deviceId);
   html += F("</div></div></div>");
-  html += F("<div class=\"nav\"><a href=\"/api/\">API</a><a href=\"/api/wifi\">Wi-Fi 配网</a><a href=\"/api/control\">控制参数</a><a href=\"/api/reset\">数据重置</a></div>");
+  html += F("<div class=\"nav\"><a href=\"/api/\">API</a><a href=\"/api/wifi\">Wi-Fi 配网</a><a href=\"/api/control\">控制参数</a><a href=\"/api/update\">OTA 更新</a><a href=\"/api/reset\">数据重置</a></div>");
   return html;
 }
 
@@ -137,6 +140,7 @@ void WebApi::handleApiIndex() {
   html += F("<div class=\"panel\"><h2>页面入口</h2><table class=\"api\"><tr><th>入口</th><th>用途</th></tr>");
   html += F("<tr><td><a href=\"/api/wifi\">/api/wifi</a></td><td>手机配网，扫描 SSID 并保存密码</td></tr>");
   html += F("<tr><td><a href=\"/api/control\">/api/control</a></td><td>设置自动/手动模式和温控参数</td></tr>");
+  html += F("<tr><td><a href=\"/api/update\">/api/update</a></td><td>上传 firmware.bin 进行局域网 OTA 更新</td></tr>");
   html += F("<tr><td><a href=\"/api/reset\">/api/reset</a></td><td>恢复默认配置，用于换网或重新初始化</td></tr>");
   html += F("</table></div>");
   html += F("<div class=\"panel\"><h2>REST API</h2><table class=\"api\"><tr><th>方法</th><th>路径</th><th>说明</th></tr>");
@@ -149,6 +153,7 @@ void WebApi::handleApiIndex() {
   html += F("<tr><td>POST</td><td><code>/api/v1/control</code></td><td>表单保存控制参数</td></tr>");
   html += F("<tr><td>POST</td><td><code>/api/v1/reset</code></td><td>恢复默认配置</td></tr>");
   html += F("<tr><td>POST</td><td><code>/api/v1/restart</code></td><td>重启设备</td></tr>");
+  html += F("<tr><td>POST</td><td><code>/api/v1/update</code></td><td>multipart/form-data 上传固件并重启</td></tr>");
   html += F("</table></div>");
   html += F("<script>fetch('/api/v1/status').then(r=>r.json()).then(s=>{document.getElementById('status').innerHTML='温度: '+(s.temperatureC===null?'无传感器':s.temperatureC+' C')+'<br>风扇: '+s.fanDuty+'% / '+s.mode+'<br>地址: '+s.wifi.ip+'<br>Wi-Fi: '+s.wifi.ssid;}).catch(()=>document.getElementById('status').textContent='读取失败');</script>");
   html += htmlFooter();
@@ -206,6 +211,18 @@ void WebApi::handleResetPage() {
   html += F("<div class=\"panel\"><h2>恢复默认配置</h2><p>这会清除已保存的 Wi-Fi、MQTT 和控制参数。重启后如果没有 Wi-Fi 配置，设备会重新开启 SmartFan AP。</p>");
   html += F("<p class=\"muted\">用于换网、密码填错或需要重新初始化配置的场景。</p>");
   html += F("<form method=\"post\" action=\"/api/v1/reset\" onsubmit=\"return confirm('确定要恢复默认配置吗？');\"><button class=\"btn danger\" type=\"submit\">恢复默认配置</button></form></div>");
+  html += htmlFooter();
+  sendHtml(200, html);
+}
+
+void WebApi::handleUpdatePage() {
+  String html = htmlHeader(F("OTA 更新"));
+  html += F("<div class=\"panel\"><h2>上传固件</h2>");
+  html += F("<p class=\"muted\">只上传 PlatformIO 构建出的 <code>firmware/.pio/build/esp01_1m/firmware.bin</code>。上传成功后设备会自动重启。</p>");
+  html += F("<form method=\"post\" action=\"/api/v1/update\" enctype=\"multipart/form-data\" onsubmit=\"document.getElementById('uploadBtn').disabled=true;document.getElementById('uploadBtn').textContent='上传中...';\">");
+  html += F("<div class=\"row\"><label for=\"firmware\">固件文件</label><input id=\"firmware\" name=\"firmware\" type=\"file\" accept=\".bin,application/octet-stream\" required></div>");
+  html += F("<button id=\"uploadBtn\" class=\"btn\" type=\"submit\">上传并更新</button></form></div>");
+  html += F("<div class=\"panel\"><h2>注意</h2><p class=\"muted\">OTA 写入期间不要断电，不要刷新页面。1MB ESP-01 空间有限，如果固件过大，上传会失败，需要继续使用 USB-TTL 烧录。</p></div>");
   html += htmlFooter();
   sendHtml(200, html);
 }
@@ -350,4 +367,75 @@ void WebApi::handleRestartPost() {
   }
   delay(250);
   ESP.restart();
+}
+
+void WebApi::handleUpdatePost() {
+  if (_updateOk) {
+    sendHtml(200, F("<!doctype html><html lang=\"zh-CN\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><body><p>固件更新成功，设备正在重启...</p></body></html>"));
+    delay(500);
+    ESP.restart();
+    return;
+  }
+
+  String html = htmlHeader(F("OTA 更新失败"));
+  html += F("<div class=\"panel\"><h2>更新失败</h2><p>");
+  html += escapeHtml(_updateError.length() > 0 ? _updateError : F("固件写入失败"));
+  html += F("</p><p class=\"muted\">请确认上传的是当前环境构建出的 firmware.bin，并检查固件大小是否超过 OTA 可用空间。</p>");
+  html += F("<a class=\"btn secondary\" href=\"/api/update\">返回 OTA 更新</a></div>");
+  html += htmlFooter();
+  sendHtml(500, html);
+}
+
+void WebApi::handleUpdateUpload() {
+  HTTPUpload &upload = _server.upload();
+
+  if (upload.status == UPLOAD_FILE_START) {
+    _updateOk = false;
+    _updateError = "";
+
+    const uint32_t maxSketchSpace = (ESP.getFreeSketchSpace() - 0x1000) & 0xFFFFF000;
+    if (!Update.begin(maxSketchSpace)) {
+      _updateError = F("无法开始 OTA，flash 空间不足或 Update 初始化失败");
+      Update.printError(Serial);
+      return;
+    }
+
+    Serial.print(F("OTA update start: "));
+    Serial.println(upload.filename);
+    return;
+  }
+
+  if (upload.status == UPLOAD_FILE_WRITE) {
+    if (_updateError.length() > 0) {
+      return;
+    }
+
+    if (Update.write(upload.buf, upload.currentSize) != upload.currentSize) {
+      _updateError = F("固件数据写入失败");
+      Update.printError(Serial);
+    }
+    return;
+  }
+
+  if (upload.status == UPLOAD_FILE_END) {
+    if (_updateError.length() > 0) {
+      return;
+    }
+
+    if (!Update.end(true)) {
+      _updateError = F("固件校验或结束写入失败");
+      Update.printError(Serial);
+      return;
+    }
+
+    _updateOk = true;
+    Serial.print(F("OTA update complete, size="));
+    Serial.println(upload.totalSize);
+    return;
+  }
+
+  if (upload.status == UPLOAD_FILE_ABORTED) {
+    _updateError = F("上传被中断");
+    Serial.println(F("OTA update aborted"));
+  }
 }

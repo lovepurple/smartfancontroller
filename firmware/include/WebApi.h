@@ -31,6 +31,7 @@ private:
   void handleWifiPage();
   void handleControlPage();
   void handleResetPage();
+  void handleUpdatePage();
   void handleStatus();
   void handleConfigGet();
   void handleConfigPut();
@@ -40,6 +41,8 @@ private:
   void handleControlPost();
   void handleResetPost();
   void handleRestartPost();
+  void handleUpdatePost();
+  void handleUpdateUpload();
 
   ESP8266WebServer _server;
   AppConfig &_config;
@@ -47,4 +50,6 @@ private:
   FanController &_controller;
   JsonProvider _statusProvider;
   ConfigChangedCallback _configChangedCallback;
+  bool _updateOk = false;
+  String _updateError;
 };
